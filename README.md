@@ -81,4 +81,4 @@ Open an [issue](../../issues) and say which equipment you have and what happened
 
 ## Credits
 
-See [CREDITS.md](CREDITS.md). The code was written by Claude, Anthropic's AI model, for the owner of this repository.
+See [CREDITS.md](CREDITS.md).
