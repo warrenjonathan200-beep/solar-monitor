@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Solar Monitor</title>
+<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light dark;--page:#f9f9f9;--surf:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--ez1:#257de0;--eco:#f47230;--grd:#00b894;--good:#0aac23;--bad:#dc3c3d}
+@media(prefers-color-scheme:dark){:root{--page:#0b0b0b;--surf:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--ez1:#338ced;--eco:#e76624;--grd:#00a888}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:17px;font-weight:600;margin:0}h2{font-size:16px;font-weight:600;margin:0}
+button{font:inherit;color:var(--ink);background:var(--surf);border:1px solid var(--axis);border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer}
+button.main{background:var(--ink);color:var(--page);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,a:focus-visible,svg:focus-visible{outline:2px solid var(--ez1);outline-offset:2px}
+.now{margin:28px 0 24px}
+.big{font-size:clamp(56px,13vw,92px);line-height:1;font-weight:600;letter-spacing:-.03em}
+.big small{font-size:.4em;font-weight:400;color:var(--ink2);letter-spacing:0;margin-left:.15em}
+.sub{color:var(--ink2);margin-top:8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.warn{border:2px solid var(--bad);border-radius:12px;padding:14px 18px;margin:0 0 16px;background:var(--surf)}
+.card{background:var(--surf);border:1px solid var(--grid);border-radius:12px;padding:18px;min-width:0}
+.name{display:flex;align-items:center;gap:8px}
+.key{width:12px;height:12px;border-radius:3px;flex:none}
+.w{font-size:38px;font-weight:600;line-height:1.1;margin:10px 0 12px}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:5px 12px}dt{color:var(--ink2)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.msg{color:var(--ink2);margin:0 0 10px}
+.chart{margin-top:16px;position:relative}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.leg{display:flex;gap:16px;color:var(--ink2);font-size:14px;flex-wrap:wrap}.leg span{display:flex;align-items:center;gap:6px}
+svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--ink2);font-size:12px}
+.tip{position:absolute;pointer-events:none;background:var(--surf);border:1px solid var(--axis);border-radius:8px;padding:8px 10px;font-size:14px;white-space:nowrap;display:none;z-index:2}
+.tip div{display:flex;align-items:center;gap:6px}
+.empty{color:var(--ink2);padding:36px 0;text-align:center}
+details{margin-top:12px}summary{cursor:pointer;color:var(--ink2)}
+table{border-collapse:collapse;width:100%;margin-top:8px;font-variant-numeric:tabular-nums}td,th{padding:6px 8px;text-align:right;border-bottom:1px solid var(--grid);font-weight:400}th{color:var(--ink2)}td:first-child,th:first-child{text-align:left}
+a{color:inherit}
+dialog{border:1px solid var(--axis);border-radius:14px;background:var(--surf);color:var(--ink);width:min(560px,calc(100vw - 24px));padding:22px;max-height:92vh}
+dialog::backdrop{background:#0009}
+fieldset{border:0;padding:0;margin:20px 0 0}legend{font-weight:600;padding:0}
+label{display:block;margin-top:12px}input:not([type=checkbox],[type=radio]){display:block;width:100%;font:inherit;padding:9px 11px;margin-top:4px;border:1px solid var(--axis);border-radius:8px;background:var(--page);color:var(--ink)}
+.hint{color:var(--ink2);font-size:14px;margin:4px 0 0}.row{display:flex;gap:8px;align-items:end}.row label{flex:1}
+.opt .hint{display:block;margin:0 0 0 24px}.err{color:var(--bad);min-height:1.4em;margin:12px 0 0}.foot{display:flex;gap:8px;justify-content:space-between;margin-top:10px;flex-wrap:wrap}
+</style></head><body><main>
+<header><h1>Solar Monitor</h1><button id="open" hidden>Settings</button></header>
+<section class="now"><div class="big"><span id="total">–</span><small>W</small></div><div class="sub" id="sub">Loading…</div></section>
+<div class="warn" id="warn" role="alert" hidden><strong>⚠ Power is going out to the grid</strong><br><span id="warnt"></span></div>
+<section class="two">
+ <div class="card"><div class="name"><i class="key" style="background:var(--ez1)"></i><h2>APsystems EZ1</h2></div><div class="w" id="ez1w">–</div><p class="msg" id="ez1m"></p><dl id="ez1d"></dl></div>
+ <div class="card"><div class="name"><i class="key" style="background:var(--eco)"></i><h2>EcoFlow Delta 3 Classic</h2></div><div class="w" id="ecow">–</div><p class="msg" id="ecom"></p><dl id="ecod"></dl></div>
+ <div class="card" id="gcard" hidden><div class="name"><i class="key" style="background:var(--grd)"></i><h2>Grid</h2></div><div class="w" id="gridw">–</div><p class="msg" id="gridm"></p><dl id="gridd"></dl></div>
+</section>
+<section class="card chart"><div class="top"><h2>Today, watts</h2><div class="leg"><span><i class="key" style="background:var(--ez1)"></i>EZ1</span><span><i class="key" style="background:var(--eco)"></i>Delta 3</span></div></div><div id="line"></div><div class="tip" id="lt"></div></section>
+<section class="card chart" id="gsec" hidden><div class="top"><h2>Grid today, watts</h2><div class="leg"><span>Below zero means power going out</span></div></div><div id="gline"></div><div class="tip" id="gt"></div></section>
+<section class="card chart"><div class="top"><h2>Last 14 days, kWh</h2><div class="leg"><span><i class="key" style="background:var(--ez1)"></i>EZ1</span><span><i class="key" style="background:var(--eco)"></i>Delta 3</span></div></div><div id="bars"></div><div class="tip" id="bt"></div>
+<details><summary>Show as a table</summary><table><thead><tr><th>Day</th><th>EZ1</th><th>Delta 3</th><th>Total</th></tr></thead><tbody id="rows"></tbody></table><p><a href="/solar-history.csv">Download all days (CSV)</a></p></details></section>
+</main>
+<dialog id="dlg"><form id="form" autocomplete="off"><h2>Settings</h2>
+<fieldset><legend>APsystems EZ1</legend>
+<label class="opt"><input type="radio" name="how" value="cloud"> Through my APsystems account <span class="hint">Keeps zero export working. Leave Local Mode off.</span></label>
+<label class="opt"><input type="radio" name="how" value="local"> Directly over Wi-Fi <span class="hint">Needs Local Mode on, which stops zero export.</span></label>
+<div id="cloud"><label>AP EasyPower account name<input id="s_apu" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>AP EasyPower password<input id="s_app" type="password" autocomplete="new-password"></label><p class="hint">Encrypted by Windows on this PC, and only sent to APsystems.</p></div>
+<div id="local"><div class="row"><label>Address on your network<input id="s_ip" placeholder="192.168.1.25" inputmode="decimal"></label><button type="button" id="scan">Find it</button></div><p class="hint" id="scanmsg">Turn on Local Mode in the AP EasyPower app first, set to Continuous.</p></div></fieldset>
+<fieldset><legend>EcoFlow Delta 3 Classic</legend><label>EcoFlow app email<input id="s_email" type="email" autocomplete="off"></label><label>EcoFlow app password<input id="s_pw" type="password" autocomplete="new-password"></label><p class="hint">Kept on this PC only, encrypted by Windows. It's sent to EcoFlow to sign in and nowhere else.</p><label>Delta 3 serial number<input id="s_sn" autocapitalize="characters" spellcheck="false"></label><p class="hint">In the EcoFlow app, open the Delta 3's settings and look for its serial number.</p></fieldset>
+<fieldset><legend>This PC</legend><label><input type="checkbox" id="s_auto"> Start with Windows</label><p class="hint" id="phone"></p><p class="hint" id="ver"></p></fieldset>
+<p class="err" id="err" role="alert"></p>
+<div class="foot"><button type="button" id="quit">Quit Solar Monitor</button><span><button type="button" id="cancel">Cancel</button> <button class="main">Save</button></span></div></form></dialog>
+<script>
+const $=i=>document.getElementById(i),W=v=>Math.round(v).toLocaleString()+' W',K=wh=>(wh/1000).toFixed(2)+' kWh';
+const NS='http://www.w3.org/2000/svg';
+const el=(p,t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;p.append(e);return e};
+const api=async(u,b)=>{const r=await fetch(u,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw Error((await r.text()).trim());return r.json()};
+let first=true,pts=[],hist=[],today='';
+function dl(id,rows){const d=$(id);d.replaceChildren();for(const[a,b]of rows){const t=document.createElement('dt'),v=document.createElement('dd');t.textContent=a;v.textContent=b;d.append(t,v)}}
+async function status(){
+ try{
+  const s=await api('/api/status');today=s.date;$('open').hidden=!s.pc;
+  const any=s.ez1.ok||s.eco.ok,both=s.ez1.configured&&s.eco.configured;
+  $('total').textContent=any?Math.round((s.ez1.watts||0)+(s.eco.watts||0)).toLocaleString():'–';
+  $('sub').textContent=!s.ez1.configured&&!s.eco.configured?(s.pc?'Open Settings to connect your two sources.':'Set up your two sources on the PC first.'):
+   (any?(s.ez1.ok&&s.eco.ok?'solar right now from both':'solar right now from '+(s.ez1.ok?'the EZ1':'the Delta 3')+(both?' only':'')):'No live readings')+' · '+K(s.ez1_wh+s.eco_wh)+' today';
+  for(const k of['ez1','eco']){$(k+'w').textContent=s[k].ok?W(s[k].watts):'–';$(k+'m').textContent=s[k].configured?s[k].message:'Not set up yet.';$(k+'m').hidden=!$(k+'m').textContent}
+  const e=[['Today',K(s.ez1_wh)]];if(s.ez1.ok)e.push(['Panel 1',W(s.p1)],['Panel 2',W(s.p2)]);if(s.life_kwh)e.push(['All time',s.life_kwh.toFixed(1)+' kWh']);dl('ez1d',e);
+  const c=[['Today',K(s.eco_wh)]];if(s.soc!=null)c.push(['Battery',Math.round(s.soc)+'%']);if(s.eco_acin!=null)c.push(['From the wall',W(Math.abs(s.eco_acin))]);if(s.eco_out!=null)c.push(['Powering',W(Math.abs(s.eco_out))]);dl('ecod',c);
+  const g=s.grid||{};$('gcard').hidden=!g.configured;$('warn').hidden=!s.exporting;
+  if(g.configured){$('gridw').textContent=g.ok?W(Math.abs(g.watts))+(g.watts<0?' out':' in'):'–';$('gridm').textContent=g.message;$('gridm').hidden=!g.message;
+   const r=[['Bought today',K(s.grid_in_wh)],['Sent out today',K(s.grid_out_wh)]];if(g.ok)r.push(['This leg is using',W(Math.max(0,g.watts+(s.ez1.watts||0)))]);dl('gridd',r);
+   if(s.exporting)$('warnt').textContent=W(-g.watts)+' right now. In AP EasyPower, check that the EZ1 is online and Grid Export Limit is on.'}
+  if(first){first=false;if(s.pc&&!s.ez1.configured&&!s.eco.configured)openS()}
+ }catch(_){$('sub').textContent="Can't reach Solar Monitor. Is it still running on the PC?";$('total').textContent='–';for(const k of['ez1','eco'])$(k+'w').textContent='–'}
+}
+const nice=m=>{if(m<=0)return 1;const p=10**Math.floor(Math.log10(m));return[1,2,2.5,5,10].map(x=>x*p).find(x=>x>=m)};
+const hr=m=>{const h=Math.floor(m/60)%24;return(h%12||12)+(h<12?' AM':' PM')};
+const clock=m=>{const h=Math.floor(m/60);return(h%12||12)+':'+String(m%60).padStart(2,'0')+(h<12?' AM':' PM')};
+function empty(box,t){const p=document.createElement('div');p.className='empty';p.textContent=t;box.replaceChildren(p)}
+function tip(t,box,x,title,rows){t.replaceChildren();const h=document.createElement('strong');h.textContent=title;t.append(h);for(const[c,s]of rows){const d=document.createElement('div');if(c){const i=document.createElement('i');i.className='key';i.style.background=`var(--${c})`;d.append(i)}d.append(s);t.append(d)}t.style.display='block';t.style.top=box.offsetTop+'px';const w=t.offsetWidth;t.style.left=Math.max(8,Math.min(box.offsetLeft+x+12,box.offsetLeft+box.clientWidth-w))+'px'}
+function frame(box,H,max,fmt,label,min=0){const w=box.clientWidth,s=document.createElementNS(NS,'svg');s.setAttribute('viewBox',`0 0 ${w} ${H}`);s.setAttribute('height',H);s.setAttribute('role','img');s.setAttribute('aria-label',label);box.replaceChildren(s);const y=v=>H-26-(H-40)*(v-min)/(max-min),st=max/4,lo=min<0?-Math.ceil(-min/st):0;for(let i=lo;i<=4;i++){const v=st*i;el(s,'line',{x1:44,x2:w,y1:y(v),y2:y(v),stroke:i?'var(--grid)':'var(--axis)'});el(s,'text',{x:38,y:y(v)+4,'text-anchor':'end'},fmt(v))}return{s,w,y}}
+function drawLine(id,tid,series,label){
+ const box=$(id),b=new Map(),n=series.length;
+ for(const p of pts){const k=Math.floor(p[0]/5)*5,o=b.get(k)||series.map(()=>[]);series.forEach((q,i)=>{if(p[q.c]!=null)o[i].push(p[q.c])});b.set(k,o)}
+ const mean=v=>v.length?v.reduce((x,y)=>x+y)/v.length:null,d=[...b].map(([m,o])=>[m,...o.map(mean)]).filter(r=>r.slice(1).some(v=>v!=null)).sort((x,y)=>x[0]-y[0]);
+ if(d.length<2)return empty(box,'The line starts after a few minutes of readings.');
+ let lo=Math.floor(d[0][0]/60)*60,hi=Math.ceil((d.at(-1)[0]+1)/60)*60;if(hi-lo<120){hi=Math.min(1440,lo+120);lo=hi-120}
+ const all=d.flatMap(r=>r.slice(1)).filter(v=>v!=null),max=Math.max(100,nice(Math.max(...all))),neg=Math.min(...all),min=neg<-5?-Math.ceil(-neg/(max/4))*(max/4):0,{s,w,y}=frame(box,250,max,v=>Math.round(v),label,min),x=m=>50+(w-62)*(m-lo)/(hi-lo);
+ const step=[60,120,180,240,360].find(q=>(hi-lo)/q<=w/72)||360;for(let m=Math.ceil(lo/step)*step;m<=hi;m+=step)el(s,'text',{x:x(m),y:244,'text-anchor':m==hi?'end':'middle'},hr(m));
+ series.forEach((q,i)=>{let p='',last=null;for(const r of d){const v=r[i+1];if(v==null)continue;p+=(last!=null&&r[0]-last<=15?'L':'M')+x(r[0]).toFixed(1)+' '+y(v).toFixed(1);last=r[0]}el(s,'path',{d:p,fill:'none',stroke:`var(--${q.k})`,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'})});
+ const g=el(s,'g',{style:'display:none'}),v=el(g,'line',{y1:14,y2:224,stroke:'var(--axis)'}),dots=series.map(q=>el(g,'circle',{r:4.5,fill:`var(--${q.k})`,stroke:'var(--surf)','stroke-width':2}));
+ s.onpointermove=e=>{const px=e.clientX-s.getBoundingClientRect().left,r=d.reduce((a,q)=>Math.abs(x(q[0])-px)<Math.abs(x(a[0])-px)?q:a);g.style.display='';v.setAttribute('x1',x(r[0]));v.setAttribute('x2',x(r[0]));dots.forEach((o,i)=>{const q=r[i+1];o.style.display=q==null?'none':'';if(q!=null){o.setAttribute('cx',x(r[0]));o.setAttribute('cy',y(q))}});tip($(tid),box,x(r[0]),clock(r[0]),series.map((q,i)=>[q.k,q.t(r[i+1])]))};
+ s.onpointerleave=()=>{g.style.display='none';$(tid).style.display='none'};
+}
+const named=n=>v=>n+' '+(v==null?'no reading':W(v));
+function lines(){drawLine('line','lt',[{k:'ez1',c:1,t:named('EZ1')},{k:'eco',c:2,t:named('Delta 3')}],'Solar watts today for the EZ1 and the Delta 3');const g=pts.some(p=>p[3]!=null);$('gsec').hidden=!g;if(g)drawLine('gline','gt',[{k:'grd',c:3,t:v=>v==null?'no reading':W(Math.abs(v))+(v<0?' going out':' coming in')}],'Grid watts today')}
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function drawBars(){
+ const box=$('bars'),by=new Map(hist.map(h=>[h.date,h])),d=[],[Y,M,D]=today.split('-').map(Number);
+ for(let i=13;i>=0;i--){const t=new Date(Y,M-1,D-i);d.push({t,...(by.get(iso(t))||{ez1:0,eco:0,none:true})})}
+ const name=t=>t.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+ const rows=$('rows');rows.replaceChildren();for(const r of[...d].reverse()){const tr=document.createElement('tr');for(const v of[name(r.t),...(r.none?['–','–','–']:[K(r.ez1),K(r.eco),K(r.ez1+r.eco)])]){const td=document.createElement('td');td.textContent=v;tr.append(td)}rows.append(tr)}
+ const top=Math.max(...d.map(r=>r.ez1+r.eco))/1000;if(top<=0)return empty(box,'Your daily totals will build up here.');
+ const max=nice(top),{s,w,y}=frame(box,220,max,v=>+v.toFixed(3),'Solar energy per day for the last 14 days'),slot=(w-50)/14,bw=Math.min(24,slot-6),every=slot<48?3:1;
+ const bar=(X,a,b,c,round)=>{const h=a-b;if(h<=0)return;const r=round?Math.min(4,h):0;el(s,'path',{d:`M${X} ${a}V${b+r}Q${X} ${b} ${X+r} ${b}H${X+bw-r}Q${X+bw} ${b} ${X+bw} ${b+r}V${a}Z`,fill:`var(--${c})`})};
+ d.forEach((r,i)=>{const X=50+slot*i+(slot-bw)/2,a=r.ez1/1000,c=r.eco/1000,gap=a>0&&c>0?2:0;bar(X,y(0),y(a),'ez1',!c);bar(X,y(a)-gap,y(a+c),'eco',true);if((13-i)%every==0)el(s,'text',{x:i==13?w:X+bw/2,y:214,'text-anchor':i==13?'end':'middle'},name(r.t));
+  const hit=el(s,'rect',{x:50+slot*i,y:0,width:slot,height:194,fill:'transparent'});hit.onpointerenter=()=>tip($('bt'),box,X+bw,name(r.t),r.none?[[null,'No readings']]:[['ez1','EZ1 '+K(r.ez1)],['eco','Delta 3 '+K(r.eco)],[null,'Total '+K(r.ez1+r.eco)]])});
+ s.onpointerleave=()=>$('bt').style.display='none';
+}
+async function charts(){try{[pts,hist]=await Promise.all([api('/api/today'),api('/api/history')]);if(!today)today=hist.at(-1).date;lines();drawBars()}catch(_){}}
+async function openS(){try{const s=await api('/api/settings');$('s_ip').value=s.ez1_ip;$('s_apu').value=s.ap_user;$('s_app').value='';$('s_app').placeholder=s.has_ap_password?'Saved. Leave blank to keep it.':'';how(s.ap_user||!s.ez1_ip?'cloud':'local');$('ver').textContent='Version '+s.version;$('s_email').value=s.eco_email;$('s_sn').value=s.eco_serial;$('s_pw').value='';$('s_pw').placeholder=s.has_password?'Saved. Leave blank to keep it.':'';$('s_auto').checked=s.autostart;$('phone').textContent=s.phone?'On your phone, on the same Wi-Fi, open '+s.phone+' in the browser.':'';$('err').textContent='';if(!$('dlg').open)$('dlg').showModal()}catch(e){$('sub').textContent=e.message}}
+const how=v=>{for(const r of document.getElementsByName('how'))r.checked=r.value==v;$('cloud').hidden=v!='cloud';$('local').hidden=v!='local'};for(const r of document.getElementsByName('how'))r.onchange=()=>how(r.value);
+$('open').onclick=openS;$('cancel').onclick=()=>$('dlg').close();
+$('scan').onclick=async()=>{$('scan').disabled=true;$('scanmsg').textContent='Looking on your network…';try{const f=await api('/api/scan',{});if(f.length){$('s_ip').value=f[0].ip;$('scanmsg').textContent='Found '+(f.length>1?f.length+' inverters, using the first: ':'EZ1 ')+f[0].id+' at '+f[0].ip+'.'}else $('scanmsg').textContent='No EZ1 found. It only answers in daylight, with Local Mode on and set to Continuous.'}catch(e){$('scanmsg').textContent=e.message}$('scan').disabled=false};
+$('form').onsubmit=async e=>{e.preventDefault();$('err').textContent='';try{await api('/api/settings',{ez1_ip:$('s_ip').value,ap_user:$('cloud').hidden?'':$('s_apu').value,ap_password:$('cloud').hidden?'':$('s_app').value,eco_email:$('s_email').value,eco_password:$('s_pw').value,eco_serial:$('s_sn').value,autostart:$('s_auto').checked});$('s_pw').value=$('s_app').value='';$('dlg').close();status()}catch(x){$('err').textContent=x.message}};
+$('quit').onclick=async()=>{try{await api('/api/quit',{})}catch(_){}$('dlg').close();$('sub').textContent='Solar Monitor is closed. You can close this window.';clearInterval(t1);clearInterval(t2)};
+const t1=setInterval(status,5000),t2=setInterval(charts,60000);status().then(charts);let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(today){lines();drawBars()}},150)});
+</script></body></html>
